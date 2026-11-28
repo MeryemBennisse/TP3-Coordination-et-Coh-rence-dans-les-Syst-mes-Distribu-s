@@ -1,5 +1,6 @@
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 class Message {
     public enum Type { REQUEST, REPLY, RELEASE }
@@ -15,6 +16,7 @@ class Message {
 }
 
 class Processus extends Thread {
+    private static final AtomicInteger termines = new AtomicInteger(0);
     private int id;
     private int clock = 0;
     private List<Processus> autres;
@@ -65,7 +67,9 @@ class Processus extends Thread {
         Message demande = new Message(Message.Type.REQUEST, id, clock);
         synchronized (this) { fileDemandes.add(demande); }
         System.out.println("Processus " + id + " demande SC à t=" + clock);
-        broadcast(Message.Type.REQUEST);
+        for (Processus p : autres)
+            if (p.id != this.id)
+                p.recoitMessage(demande);
         reponsesRecues.clear();
         reponsesRecues.add(id);
 
@@ -114,6 +118,11 @@ class Processus extends Thread {
             for (int i = 0; i < 3; i++) {
                 Thread.sleep(500 + new Random().nextInt(1000));
                 demandeSC();
+            }
+            termines.incrementAndGet();
+            while (termines.get() < autres.size()) {
+                traiterMessages();
+                Thread.sleep(50);
             }
         } catch (InterruptedException e) {
             e.printStackTrace();
